@@ -27,6 +27,18 @@ import {
 } from './data/mockData';
 
 import {
+  LayoutDashboard,
+  Scale,
+  FileText,
+  Bot,
+  Settings,
+  Factory,
+  Recycle,
+  Sparkles,
+  Menu,
+  X
+} from 'lucide-react';
+import {
   auth,
   logoutFromFirebase,
   getUserProfileFromFirestore,
@@ -50,7 +62,8 @@ import {
   deleteCreditTransferFromFirestore,
   subscribeToCreditTransfers,
   seedUserInitialData,
-  seedInitialFirestoreData
+  seedInitialFirestoreData,
+  checkRedirectLoginResult
 } from './lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { PRESET_GOALS } from './components/SetGoalModal';
@@ -99,6 +112,7 @@ export default function App() {
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>(INITIAL_TEAM_MEMBERS);
   const [esgMetrics, setEsgMetrics] = useState<EsgMetric[]>(INITIAL_ESG_METRICS);
   const [filings, setFilings] = useState<CpcbFilingItem[]>([]);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -124,14 +138,23 @@ export default function App() {
     setIsOnboardingOpen(false);
     setCopilotTriggerPrompt('');
     setSidebarCollapsed(false);
+    setIsMobileDrawerOpen(false);
     if (user) {
       setActiveOrg(user.company);
       setActiveTab(user.portalType === 'RECYCLER_OPERATOR' ? 'recycler_terminal' : 'dashboard');
     }
   };
 
-  // Listen to Firebase Auth state
+  // Listen to Firebase Auth state and check mobile redirect results
   useEffect(() => {
+    // Check if user just completed a mobile Google Sign-In redirect
+    checkRedirectLoginResult().then((redirectProfile) => {
+      if (redirectProfile) {
+        resetSessionState(redirectProfile);
+        setCurrentUser(redirectProfile);
+      }
+    }).catch(console.warn);
+
     const unsubscribeAuth = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
         // Retrieve custom user profile stored in Firestore
@@ -684,20 +707,61 @@ export default function App() {
         currentUser={currentUser}
         onLogout={handleLogout}
         onSwitchPortal={handleSwitchPortal}
+        onToggleMobileMenu={() => setIsMobileDrawerOpen((prev) => !prev)}
+        isMobileMenuOpen={isMobileDrawerOpen}
       />
 
       {/* Main Workspace Body */}
-      <div className="flex w-full">
-        <Sidebar
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-          pendingAuditCount={pendingAuditCount}
-          portalType={currentUser.portalType}
-        />
+      <div className="flex w-full min-h-[calc(100vh-61px)]">
+        {/* Desktop Collapsible Sidebar */}
+        <div className="hidden md:flex shrink-0">
+          <Sidebar
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+            pendingAuditCount={pendingAuditCount}
+            portalType={currentUser.portalType}
+          />
+        </div>
 
-        <main className="flex-1 p-6 overflow-x-hidden min-w-0">
+        {/* Mobile Slide-Over Drawer Navigation */}
+        {isMobileDrawerOpen && (
+          <div className="fixed inset-0 z-50 md:hidden flex animate-in fade-in duration-200">
+            <div
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
+              onClick={() => setIsMobileDrawerOpen(false)}
+            />
+            <div className="relative flex flex-col w-72 max-w-[85vw] bg-zinc-950 border-r border-zinc-800 z-10 shadow-2xl h-full overflow-y-auto">
+              <div className="flex items-center justify-between p-3.5 border-b border-zinc-800 bg-zinc-900/50">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-sm text-white">Navigation Menu</span>
+                </div>
+                <button
+                  onClick={() => setIsMobileDrawerOpen(false)}
+                  className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                <Sidebar
+                  activeTab={activeTab}
+                  onTabChange={(tab) => {
+                    setActiveTab(tab);
+                    setIsMobileDrawerOpen(false);
+                  }}
+                  collapsed={false}
+                  onToggleCollapse={() => {}}
+                  pendingAuditCount={pendingAuditCount}
+                  portalType={currentUser.portalType}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        <main className="flex-1 p-3.5 sm:p-6 pb-24 md:pb-6 overflow-x-hidden min-w-0">
           {/* RECYCLER WORKSPACE ROUTING */}
           {isRecycler ? (
             <>
@@ -883,6 +947,125 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-zinc-950/95 border-t border-zinc-800/80 backdrop-blur-lg px-2 py-1.5 flex items-center justify-around text-[10px]"
+      >
+        {isRecycler ? (
+          <>
+            <button
+              onClick={() => setActiveTab('recycler_terminal')}
+              className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] ${
+                activeTab === 'recycler_terminal'
+                  ? 'text-emerald-400 font-bold bg-emerald-500/10'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Factory className="h-5 w-5" />
+              <span>Hub</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('documents')}
+              className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] relative ${
+                activeTab === 'documents'
+                  ? 'text-emerald-400 font-bold bg-emerald-500/10'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Scale className="h-5 w-5" />
+              <span>Slips</span>
+              {pendingAuditCount > 0 && (
+                <span className="absolute top-1 right-2 h-2 w-2 rounded-full bg-amber-400" />
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab('reports')}
+              className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] ${
+                activeTab === 'reports'
+                  ? 'text-emerald-400 font-bold bg-emerald-500/10'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <FileText className="h-5 w-5" />
+              <span>Credits</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('copilot')}
+              className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] ${
+                activeTab === 'copilot'
+                  ? 'text-emerald-400 font-bold bg-emerald-500/10'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Bot className="h-5 w-5" />
+              <span>AI Copilot</span>
+            </button>
+            <button
+              onClick={() => setIsMobileDrawerOpen(true)}
+              className="flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] text-zinc-400 hover:text-zinc-200"
+            >
+              <Menu className="h-5 w-5" />
+              <span>Menu</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] ${
+                activeTab === 'dashboard'
+                  ? 'text-teal-300 font-bold bg-teal-500/10'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <LayoutDashboard className="h-5 w-5" />
+              <span>Dashboard</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('epr')}
+              className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] ${
+                activeTab === 'epr'
+                  ? 'text-teal-300 font-bold bg-teal-500/10'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Recycle className="h-5 w-5" />
+              <span>Targets</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('registration')}
+              className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] ${
+                activeTab === 'registration'
+                  ? 'text-teal-300 font-bold bg-teal-500/10'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <Sparkles className="h-5 w-5" />
+              <span>Generator</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('reports')}
+              className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] ${
+                activeTab === 'reports'
+                  ? 'text-teal-300 font-bold bg-teal-500/10'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <FileText className="h-5 w-5" />
+              <span>Returns</span>
+            </button>
+            <button
+              onClick={() => setIsMobileDrawerOpen(true)}
+              className="flex flex-col items-center gap-1 p-1.5 rounded-xl transition min-w-[56px] text-zinc-400 hover:text-zinc-200"
+            >
+              <Menu className="h-5 w-5" />
+              <span>Menu</span>
+            </button>
+          </>
+        )}
+      </nav>
 
       {/* Global Modals */}
       <CommandPalette

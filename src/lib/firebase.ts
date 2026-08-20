@@ -7,6 +7,8 @@ import {
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   updateProfile,
   sendPasswordResetEmail,
   User as FirebaseUser
@@ -25,7 +27,7 @@ import {
   limit,
   writeBatch
 } from 'firebase/firestore';
-import { UserProfile, DocumentItem, EprTarget, AuditLogEntry, RecyclerFacility, TeamMember, CpcbFilingItem, ProcessingBatch, CreditTransferItem } from '../types';
+import { UserProfile, DocumentItem, EprTarget, AuditLogEntry, RecyclerFacility, TeamMember, CpcbFilingItem, ProcessingBatch, CreditTransferItem, PortalType } from '../types';
 import firebaseConfigJson from '../../firebase-applet-config.json';
 
 const firebaseConfig = {
@@ -49,6 +51,15 @@ const databaseId = firebaseConfigJson.firestoreDatabaseId || '(default)';
 export const db = getFirestore(app, databaseId);
 
 const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({
+  prompt: 'select_account'
+});
+
+export const isMobileDevice = (): boolean => {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+    window.innerWidth <= 768;
+};
 
 // ==========================================
 // AUTHENTICATION HELPERS
@@ -141,38 +152,100 @@ export async function loginWithFirebase(email: string, password: string): Promis
   return fallbackProfile;
 }
 
-export async function loginWithGoogleSSO(defaultPortalType: 'RECYCLER_OPERATOR' | 'EPR_GENERATOR' = 'RECYCLER_OPERATOR'): Promise<UserProfile> {
-  const result = await signInWithPopup(auth, googleProvider);
-  const fbUser = result.user;
+export async function loginWithGoogleSSO(defaultPortalType: 'RECYCLER_OPERATOR' | 'EPR_GENERATOR' = 'RECYCLER_OPERATOR'): Promise<UserProfile | null> {
+  // Try popup first; on mobile or if popup is blocked/unsupported, gracefully fallback to redirect
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    const fbUser = result.user;
 
-  const existingProfile = await getUserProfileFromFirestore(fbUser.uid);
-  if (existingProfile) {
-    return existingProfile;
+    const existingProfile = await getUserProfileFromFirestore(fbUser.uid);
+    if (existingProfile) {
+      return existingProfile;
+    }
+
+    const name = fbUser.displayName || fbUser.email?.split('@')[0] || 'CPCB Compliance Officer';
+    const newProfile: UserProfile = {
+      id: fbUser.uid,
+      name,
+      email: fbUser.email || '',
+      portalType: defaultPortalType,
+      role: defaultPortalType === 'RECYCLER_OPERATOR' ? 'Chief Plant Engineer & Weighbridge Officer' : 'Head of Regulatory Compliance (PIBO)',
+      company: defaultPortalType === 'RECYCLER_OPERATOR' ? `${name}'s Eco Recycling Facility` : `${name}'s Enterprise Brands Ltd`,
+      cpcbRegNo: defaultPortalType === 'RECYCLER_OPERATOR' ? `CPCB/EPR-REC/${fbUser.uid.slice(0, 6).toUpperCase()}/2026` : `CPCB/EPR-PROD/${fbUser.uid.slice(0, 6).toUpperCase()}/2026`,
+      gstNumber: '27AAECE8932K1Z8',
+      plantLocation: 'Industrial Zone, Maharashtra',
+      state: 'Maharashtra',
+      avatar: (fbUser.displayName || fbUser.email || 'CP').slice(0, 2).toUpperCase(),
+      scaleStationId: 'BAY-SCALE-01',
+      authorizedCapacityMT: 25000,
+    };
+
+    await setDoc(doc(db, 'users', fbUser.uid), {
+      ...newProfile,
+      createdAt: new Date().toISOString(),
+    });
+
+    return newProfile;
+  } catch (popupError: any) {
+    const isPopupBlockError =
+      popupError?.code === 'auth/popup-blocked' ||
+      popupError?.code === 'auth/operation-not-supported-in-this-environment' ||
+      popupError?.code === 'auth/cancelled-popup-request' ||
+      isMobileDevice();
+
+    if (isPopupBlockError) {
+      console.log('Switching to mobile signInWithRedirect for Google Authentication...');
+      // Store preferred portal in sessionStorage so redirect return retains choice
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem('recyepr_preferred_portal', defaultPortalType);
+      }
+      await signInWithRedirect(auth, googleProvider);
+      return null;
+    }
+    throw popupError;
   }
+}
 
-  const name = fbUser.displayName || fbUser.email?.split('@')[0] || 'CPCB Compliance Officer';
-  const newProfile: UserProfile = {
-    id: fbUser.uid,
-    name,
-    email: fbUser.email || '',
-    portalType: defaultPortalType,
-    role: defaultPortalType === 'RECYCLER_OPERATOR' ? 'Chief Plant Engineer & Weighbridge Officer' : 'Head of Regulatory Compliance (PIBO)',
-    company: defaultPortalType === 'RECYCLER_OPERATOR' ? `${name}'s Eco Recycling Facility` : `${name}'s Enterprise Brands Ltd`,
-    cpcbRegNo: defaultPortalType === 'RECYCLER_OPERATOR' ? `CPCB/EPR-REC/${fbUser.uid.slice(0, 6).toUpperCase()}/2026` : `CPCB/EPR-PROD/${fbUser.uid.slice(0, 6).toUpperCase()}/2026`,
-    gstNumber: '27AAECE8932K1Z8',
-    plantLocation: 'Industrial Zone, Maharashtra',
-    state: 'Maharashtra',
-    avatar: (fbUser.displayName || fbUser.email || 'CP').slice(0, 2).toUpperCase(),
-    scaleStationId: 'BAY-SCALE-01',
-    authorizedCapacityMT: 25000,
-  };
+export async function checkRedirectLoginResult(): Promise<UserProfile | null> {
+  try {
+    const result = await getRedirectResult(auth);
+    if (!result || !result.user) return null;
 
-  await setDoc(doc(db, 'users', fbUser.uid), {
-    ...newProfile,
-    createdAt: new Date().toISOString(),
-  });
+    const fbUser = result.user;
+    const existingProfile = await getUserProfileFromFirestore(fbUser.uid);
+    if (existingProfile) return existingProfile;
 
-  return newProfile;
+    const defaultPortalType: PortalType =
+      (typeof window !== 'undefined' && (window.sessionStorage.getItem('recyepr_preferred_portal') as PortalType)) ||
+      'RECYCLER_OPERATOR';
+
+    const name = fbUser.displayName || fbUser.email?.split('@')[0] || 'CPCB Compliance Officer';
+    const newProfile: UserProfile = {
+      id: fbUser.uid,
+      name,
+      email: fbUser.email || '',
+      portalType: defaultPortalType,
+      role: defaultPortalType === 'RECYCLER_OPERATOR' ? 'Chief Plant Engineer & Weighbridge Officer' : 'Head of Regulatory Compliance (PIBO)',
+      company: defaultPortalType === 'RECYCLER_OPERATOR' ? `${name}'s Eco Recycling Facility` : `${name}'s Enterprise Brands Ltd`,
+      cpcbRegNo: defaultPortalType === 'RECYCLER_OPERATOR' ? `CPCB/EPR-REC/${fbUser.uid.slice(0, 6).toUpperCase()}/2026` : `CPCB/EPR-PROD/${fbUser.uid.slice(0, 6).toUpperCase()}/2026`,
+      gstNumber: '27AAECE8932K1Z8',
+      plantLocation: 'Industrial Zone, Maharashtra',
+      state: 'Maharashtra',
+      avatar: (fbUser.displayName || fbUser.email || 'CP').slice(0, 2).toUpperCase(),
+      scaleStationId: 'BAY-SCALE-01',
+      authorizedCapacityMT: 25000,
+    };
+
+    await setDoc(doc(db, 'users', fbUser.uid), {
+      ...newProfile,
+      createdAt: new Date().toISOString(),
+    });
+
+    return newProfile;
+  } catch (err) {
+    console.warn('Redirect login check note:', err);
+    return null;
+  }
 }
 
 export async function resetPassword(email: string): Promise<void> {

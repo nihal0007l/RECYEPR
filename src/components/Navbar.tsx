@@ -15,7 +15,9 @@ import {
   Palette,
   Check,
   LogOut,
-  RefreshCw
+  RefreshCw,
+  Menu,
+  X
 } from 'lucide-react';
 import { ThemeMode, UserProfile } from '../types';
 
@@ -29,6 +31,8 @@ interface NavbarProps {
   currentUser: UserProfile;
   onLogout: () => void;
   onSwitchPortal: () => void;
+  onToggleMobileMenu?: () => void;
+  isMobileMenuOpen?: boolean;
 }
 
 const ORGS = [
@@ -48,6 +52,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
   onLogout,
   onSwitchPortal,
+  onToggleMobileMenu,
+  isMobileMenuOpen,
 }) => {
   const [showThemeMenu, setShowThemeMenu] = useState(false);
   const [showOrgMenu, setShowOrgMenu] = useState(false);
@@ -65,43 +71,51 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isRecycler = currentUser.portalType === 'RECYCLER_OPERATOR';
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md px-4 py-2.5 text-zinc-100 transition-colors">
-      <div className="flex items-center justify-between gap-4">
-        {/* Left Section: Brand & Active Portal Badge */}
-        <div className="flex items-center gap-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className={`relative flex h-10 w-10 items-center justify-center rounded-xl p-0.5 shadow-lg ${
+    <header className="sticky top-0 z-40 w-full border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md px-3 sm:px-4 py-2.5 text-zinc-100 transition-colors">
+      <div className="flex items-center justify-between gap-2 sm:gap-4">
+        {/* Left Section: Mobile Menu Toggle + Brand & Active Portal Badge */}
+        <div className="flex items-center gap-2 sm:gap-3.5">
+          {onToggleMobileMenu && (
+            <button
+              onClick={onToggleMobileMenu}
+              className="md:hidden p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 transition"
+              aria-label="Toggle Navigation Menu"
+            >
+              {isMobileMenuOpen ? <X className="h-5 w-5 text-emerald-400" /> : <Menu className="h-5 w-5" />}
+            </button>
+          )}
+
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className={`relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl p-0.5 shadow-lg shrink-0 ${
               isRecycler
                 ? 'bg-gradient-to-br from-emerald-500 to-emerald-700 shadow-emerald-500/20'
                 : 'bg-gradient-to-br from-teal-500 to-blue-700 shadow-teal-500/20'
             }`}>
               {isRecycler ? (
-                <Scale className="h-6 w-6 text-white" />
+                <Scale className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
               ) : (
-                <Building2 className="h-6 w-6 text-white" />
+                <Building2 className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
               )}
               <div className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-400">
                 <span className="h-1.5 w-1.5 animate-ping rounded-full bg-white" />
               </div>
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold tracking-tight text-base bg-gradient-to-r from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="font-bold tracking-tight text-sm sm:text-base bg-gradient-to-r from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent">
                   RECY<span className="text-emerald-400 font-extrabold">EPR</span>
                 </span>
-                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border ${
+                <span className={`text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border truncate max-w-[130px] sm:max-w-none ${
                   isRecycler
                     ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
                     : 'bg-teal-950/80 text-teal-300 border-teal-500/40'
                 }`}>
-                  {isRecycler ? 'Recycler Operations Portal' : 'PIBO / Brand Generator Portal'}
+                  {isRecycler ? 'Recycler Hub' : 'PIBO Portal'}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                <span>{currentUser.company}</span>
-                <span className="text-zinc-600">•</span>
-                <span className="font-mono text-zinc-400 text-[10px]">{currentUser.cpcbRegNo}</span>
+              <p className="text-[10px] sm:text-[11px] text-zinc-400 flex items-center gap-1 sm:gap-1.5 truncate max-w-[180px] sm:max-w-none">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+                <span className="truncate">{currentUser.company}</span>
               </p>
             </div>
           </div>

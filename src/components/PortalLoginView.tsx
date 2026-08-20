@@ -198,7 +198,11 @@ export const PortalLoginView: React.FC<PortalLoginViewProps> = ({ onLogin }) => 
     setIsLoading(true);
     try {
       const profile = await loginWithGoogleSSO(selectedPortal);
-      onLogin(profile);
+      if (profile) {
+        onLogin(profile);
+      } else {
+        setSuccessMessage('Redirecting to Google Workspace sign-in on your mobile browser...');
+      }
     } catch (err: any) {
       if (
         err?.code === 'auth/popup-closed-by-user' ||
@@ -209,7 +213,7 @@ export const PortalLoginView: React.FC<PortalLoginViewProps> = ({ onLogin }) => 
         setErrorMessage('Sign-in cancelled. The Google authentication popup was closed.');
       } else {
         console.warn('Google Sign-In Notice:', err?.message || err);
-        setErrorMessage(err?.message || 'Google Single Sign-On failed. Please check popup permissions.');
+        setErrorMessage(err?.message || 'Google Single Sign-On failed. Please check your browser connection.');
       }
     } finally {
       setIsLoading(false);
