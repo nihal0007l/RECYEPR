@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Users profile collection & isolated subcollections
+    match /users/{userId} {
+      allow read, write: if isAuthenticated();
+    }
+    match /users/{userId}/{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Documents (weighbridge slips, invoices, audit reports)
+    match /documents/{docId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // EPR Targets collection
+    match /targets/{targetId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Recycler facilities
+    match /recyclers/{recyclerId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Processing Batches
+    match /batches/{batchId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Credit Transfers
+    match /credit_transfers/{transferId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Audit Logs
+    match /audit_logs/{logId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Team members
+    match /team_members/{memberId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // ESG Metrics
+    match /esg_metrics/{metricId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Statutory Filings collection
+    match /filings/{filingId} {
+      allow read, write: if isAuthenticated();
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "RECYEPR",
+  "description": "AI Platform for Plastic, Battery & E-Waste EPR Compliance, ESG reporting, OCR document intelligence, and compliance forecasting.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

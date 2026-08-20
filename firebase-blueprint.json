@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "users": {
+      "fields": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "portalType": { "type": "string" },
+        "role": { "type": "string" },
+        "company": { "type": "string" },
+        "cpcbRegNo": { "type": "string" },
+        "gstNumber": { "type": "string" },
+        "plantLocation": { "type": "string" },
+        "state": { "type": "string" },
+        "scaleStationId": { "type": "string" },
+        "authorizedCapacityMT": { "type": "number" },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "documents": {
+      "fields": {
+        "id": { "type": "string" },
+        "fileName": { "type": "string" },
+        "fileType": { "type": "string" },
+        "fileFormat": { "type": "string" },
+        "uploadDate": { "type": "string" },
+        "companyName": { "type": "string" },
+        "gstNumber": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "materialType": { "type": "string" },
+        "category": { "type": "string" },
+        "weightTons": { "type": "number" },
+        "verificationStatus": { "type": "string" },
+        "confidenceScore": { "type": "number" },
+        "userId": { "type": "string" }
+      }
+    },
+    "targets": {
+      "fields": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "subCategory": { "type": "string" },
+        "obligationYear": { "type": "string" },
+        "targetTons": { "type": "number" },
+        "fulfilledTons": { "type": "number" },
+        "creditsPurchasedTons": { "type": "number" },
+        "shortfallTons": { "type": "number" },
+        "status": { "type": "string" }
+      }
+    },
+    "audit_logs": {
+      "fields": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "user": { "type": "string" },
+        "role": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "ipAddress": { "type": "string" },
+        "status": { "type": "string" }
+      }
+    }
+  }
+}
