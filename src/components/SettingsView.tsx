@@ -10,16 +10,14 @@ import {
   Save,
   Palette,
   Check,
-  Flame,
-  Cloud,
+  Building2,
   RefreshCw,
-  Server,
   User,
-  Radio,
-  LogOut
+  LogOut,
+  FileCheck2,
+  Scale
 } from 'lucide-react';
 import { ThemeMode, UserProfile } from '../types';
-import firebaseConfigJson from '../../firebase-applet-config.json';
 import { seedInitialFirestoreData, seedUserInitialData } from '../lib/firebase';
 import { INITIAL_EP_TARGETS, INITIAL_DOCUMENTS, INITIAL_AUDIT_LOGS } from '../data/mockData';
 
@@ -42,6 +40,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [webhookUrl, setWebhookUrl] = useState('https://erp.enterprise.com/webhooks/cpcb-epr-sync');
   const [isSeeding, setIsSeeding] = useState(false);
 
+  const isRecycler = currentUser?.portalType === 'RECYCLER_OPERATOR';
+
   const themes: { key: ThemeMode; label: string; desc: string; previewBg: string; border: string }[] = [
     { key: 'dark', label: 'Dark Mode', desc: 'Sleek dark zinc canvas with emerald accents', previewBg: 'bg-zinc-950', border: 'border-emerald-500' },
     { key: 'light', label: 'Light Mode', desc: 'Clean bright layout with high-contrast text', previewBg: 'bg-slate-100', border: 'border-slate-400' },
@@ -58,7 +58,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         await seedUserInitialData(currentUser.id, INITIAL_EP_TARGETS, INITIAL_DOCUMENTS, INITIAL_AUDIT_LOGS);
       }
       await seedInitialFirestoreData(INITIAL_EP_TARGETS, INITIAL_DOCUMENTS, INITIAL_AUDIT_LOGS);
-      triggerToast?.('Firebase Cloud Firestore synchronised with latest CPCB ledger records!');
+      triggerToast?.('Ledger database synchronised with latest CPCB records!');
     } catch (e: any) {
       triggerToast?.(`Sync issue: ${e.message || 'Check connection'}`);
     } finally {
@@ -73,31 +73,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div>
           <h1 className="text-xl font-bold text-white flex items-center gap-2">
             <Settings className="h-5 w-5 text-emerald-400" />
-            System Settings, Themes & Cloud Services
+            System Settings & Organization Profile
           </h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Manage Firebase Cloud Firestore sync, authentication state, visual themes, and ERP webhooks.
+            Manage organization identity, visual themes, enterprise security, and ERP webhooks.
           </p>
         </div>
       </div>
 
-      {/* Firebase Cloud Firestore & Authentication State */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-zinc-950 p-6 space-y-4 shadow-xl relative overflow-hidden">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-amber-500/20 to-emerald-500/20 border border-emerald-500/40 text-emerald-400">
-              <Flame className="h-5 w-5 text-amber-400" />
+      {/* Organization & Active Account Profile */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6 space-y-4 shadow-xl relative overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className={`p-2.5 rounded-xl border ${
+              isRecycler
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                : 'bg-teal-500/10 border-teal-500/30 text-teal-400'
+            }`}>
+              {isRecycler ? <Scale className="h-5 w-5" /> : <Building2 className="h-5 w-5" />}
             </div>
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                Firebase Cloud Firestore & Authentication
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-mono border border-emerald-500/30 flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Live Sync
+                {currentUser?.company || 'Enterprise Organization'}
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                  isRecycler
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                    : 'bg-teal-500/20 text-teal-300 border-teal-500/30'
+                }`}>
+                  {isRecycler ? 'Recycler Facility' : 'PIBO Brand Owner'}
                 </span>
               </h2>
               <p className="text-xs text-zinc-400">
-                Connected to project <span className="font-mono text-zinc-200">{firebaseConfigJson.projectId}</span>
+                {currentUser?.role || 'Compliance Officer'}
               </p>
             </div>
           </div>
@@ -107,10 +114,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 onClick={onLogout}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 hover:text-red-400 text-xs font-semibold transition"
-                title="Sign out of Firebase and return to login screen"
+                title="Sign out of current session"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span>Sign Out / Return to Login</span>
+                <span>Sign Out</span>
               </button>
             )}
             <button
@@ -133,20 +140,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1">
             <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider">CPCB Reg No.</span>
             <div className="text-xs font-bold font-mono text-emerald-400 truncate">{currentUser?.cpcbRegNo}</div>
-            <div className="text-[11px] text-zinc-400">{currentUser?.company}</div>
+            <div className="text-[11px] text-zinc-400 truncate">{currentUser?.state || 'Maharashtra'}</div>
           </div>
           <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1">
-            <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider">Database ID</span>
-            <div className="text-xs font-bold font-mono text-zinc-200 truncate">{firebaseConfigJson.firestoreDatabaseId || '(default)'}</div>
+            <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider">Corporate GSTIN</span>
+            <div className="text-xs font-bold font-mono text-zinc-200 truncate">{currentUser?.gstNumber || '27AAECE8932K1Z8'}</div>
             <div className="text-[11px] text-emerald-400 flex items-center gap-1">
-              <CheckCircle2 className="h-3 w-3" /> Rules Deployed
+              <CheckCircle2 className="h-3 w-3" /> GST Portal Verified
             </div>
           </div>
           <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1">
-            <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider">Auth Domain</span>
-            <div className="text-xs font-bold font-mono text-zinc-200 truncate">{firebaseConfigJson.authDomain}</div>
+            <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider">
+              {isRecycler ? 'Scale Station ID' : 'Capacity Quota'}
+            </span>
+            <div className="text-xs font-bold font-mono text-zinc-200 truncate">
+              {isRecycler ? (currentUser?.scaleStationId || 'PUNE-SCALE-BAY-02') : `${(currentUser?.authorizedCapacityMT || 50000).toLocaleString()} MT/Year`}
+            </div>
             <div className="text-[11px] text-emerald-400 flex items-center gap-1">
-              <CheckCircle2 className="h-3 w-3" /> Email + Google SSO
+              <CheckCircle2 className="h-3 w-3" /> Statutory Registered
             </div>
           </div>
         </div>
@@ -216,8 +227,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-800">
             <div>
-              <span className="font-bold text-white block">Firebase Security Rules Verification</span>
-              <p className="text-zinc-400 text-[11px] mt-0.5">Authenticated read/write rules applied to documents, targets, batches, and audit logs.</p>
+              <span className="font-bold text-white block">Role-Based Access Control & Cryptographic Verification</span>
+              <p className="text-zinc-400 text-[11px] mt-0.5">Authenticated security rules applied to weighbridge slips, targets, batches, and audit logs.</p>
             </div>
             <span className="text-emerald-400 font-bold flex items-center gap-1">
               <CheckCircle2 className="h-4 w-4" /> Active & Deployed

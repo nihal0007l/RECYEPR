@@ -62,8 +62,7 @@ import {
   deleteCreditTransferFromFirestore,
   subscribeToCreditTransfers,
   seedUserInitialData,
-  seedInitialFirestoreData,
-  checkRedirectLoginResult
+  seedInitialFirestoreData
 } from './lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { PRESET_GOALS } from './components/SetGoalModal';
@@ -145,16 +144,8 @@ export default function App() {
     }
   };
 
-  // Listen to Firebase Auth state and check mobile redirect results
+  // Listen to Firebase Auth state
   useEffect(() => {
-    // Check if user just completed a mobile Google Sign-In redirect
-    checkRedirectLoginResult().then((redirectProfile) => {
-      if (redirectProfile) {
-        resetSessionState(redirectProfile);
-        setCurrentUser(redirectProfile);
-      }
-    }).catch(console.warn);
-
     const unsubscribeAuth = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
         // Retrieve custom user profile stored in Firestore
@@ -163,7 +154,7 @@ export default function App() {
           resetSessionState(storedProfile);
           setCurrentUser(storedProfile);
         } else {
-          // Generate unique profile for this Google / Firebase user
+          // Generate unique profile for this authenticated user
           const name = fbUser.displayName || fbUser.email?.split('@')[0] || 'CPCB Compliance Officer';
           const isRec = fbUser.email?.toLowerCase().includes('recycler') || fbUser.email?.toLowerCase().includes('plant');
           const portalType: PortalType = isRec ? 'RECYCLER_OPERATOR' : 'EPR_GENERATOR';

@@ -30,14 +30,16 @@ import {
 import { UserProfile, DocumentItem, EprTarget, AuditLogEntry, RecyclerFacility, TeamMember, CpcbFilingItem, ProcessingBatch, CreditTransferItem, PortalType } from '../types';
 import firebaseConfigJson from '../../firebase-applet-config.json';
 
+const env = (import.meta as unknown as { env?: Record<string, string> }).env || {};
+
 const firebaseConfig = {
-  apiKey: firebaseConfigJson.apiKey,
-  authDomain: firebaseConfigJson.authDomain,
-  projectId: firebaseConfigJson.projectId,
-  storageBucket: firebaseConfigJson.storageBucket,
-  messagingSenderId: firebaseConfigJson.messagingSenderId,
-  appId: firebaseConfigJson.appId,
-  measurementId: firebaseConfigJson.measurementId,
+  apiKey: env.VITE_FIREBASE_API_KEY || firebaseConfigJson.apiKey,
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || firebaseConfigJson.authDomain,
+  projectId: env.VITE_FIREBASE_PROJECT_ID || firebaseConfigJson.projectId,
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || firebaseConfigJson.storageBucket,
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || firebaseConfigJson.messagingSenderId,
+  appId: env.VITE_FIREBASE_APP_ID || firebaseConfigJson.appId,
+  measurementId: env.VITE_FIREBASE_MEASUREMENT_ID || firebaseConfigJson.measurementId,
 };
 
 // Initialize Firebase App instance
@@ -257,6 +259,45 @@ export async function checkRedirectLoginResult(): Promise<UserProfile | null> {
     console.warn('Redirect login check note:', err);
     return null;
   }
+}
+
+export async function loginWithDemoSession(
+  portalType: PortalType = 'RECYCLER_OPERATOR',
+  customEmail?: string,
+  customName?: string
+): Promise<UserProfile> {
+  const isRecycler = portalType === 'RECYCLER_OPERATOR';
+  const email = customEmail || (isRecycler ? 'plant.engineer@ecocycle.in' : 'compliance.officer@tataconsumer.com');
+  const name = customName || (isRecycler ? 'Rajesh Patil' : 'Ananya Roy');
+  const demoUid = `demo_${portalType.toLowerCase()}_${(email.replace(/[^a-zA-Z0-9]/g, '')).slice(0, 10)}`;
+
+  const profile: UserProfile = {
+    id: demoUid,
+    name,
+    email,
+    portalType,
+    role: isRecycler ? 'Chief Plant Engineer & Weighbridge Officer' : 'Head of Regulatory Compliance (PIBO)',
+    company: isRecycler ? 'EcoCycle Industrial Recyclers & Polymers Ltd' : 'Tata Consumer Products & Packaging Ltd',
+    cpcbRegNo: isRecycler ? 'CPCB/EPR-REC/MH/2025/08492' : 'CPCB/EPR-PROD/2025/11904',
+    gstNumber: isRecycler ? '27AAECE8932K1Z8' : '27AAACT2727Q1ZW',
+    plantLocation: isRecycler ? 'Bhosari Industrial Estate, Pune, Maharashtra' : 'Mumbai Corporate Headquarters, Maharashtra',
+    state: 'Maharashtra',
+    avatar: name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
+    scaleStationId: 'PUNE-SCALE-BAY-02',
+    authorizedCapacityMT: isRecycler ? 25000 : 50000,
+  };
+
+  try {
+    await setDoc(doc(db, 'users', demoUid), {
+      ...profile,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }, { merge: true });
+  } catch (err) {
+    console.warn('Demo session Firestore sync notice:', err);
+  }
+
+  return profile;
 }
 
 export async function resetPassword(email: string): Promise<void> {
