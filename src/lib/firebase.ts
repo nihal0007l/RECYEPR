@@ -153,7 +153,7 @@ export async function loginWithFirebase(email: string, password: string): Promis
 }
 
 export async function loginWithGoogleSSO(defaultPortalType: 'RECYCLER_OPERATOR' | 'EPR_GENERATOR' = 'RECYCLER_OPERATOR'): Promise<UserProfile | null> {
-  // Try popup first; on mobile or if popup is blocked/unsupported, gracefully fallback to redirect
+  // If unauthorized domain, immediately surface the error so the user is guided to add it or use fallback
   try {
     const result = await signInWithPopup(auth, googleProvider);
     const fbUser = result.user;
@@ -187,20 +187,31 @@ export async function loginWithGoogleSSO(defaultPortalType: 'RECYCLER_OPERATOR' 
 
     return newProfile;
   } catch (popupError: any) {
+    // If it's an unauthorized domain, throw directly so the UI can provide domain whitelisting instructions
+    if (
+      popupError?.code === 'auth/unauthorized-domain' ||
+      popupError?.message?.includes('unauthorized-domain') ||
+      popupError?.message?.includes('authorized domain')
+    ) {
+      throw popupError;
+    }
+
     const isPopupBlockError =
       popupError?.code === 'auth/popup-blocked' ||
       popupError?.code === 'auth/operation-not-supported-in-this-environment' ||
-      popupError?.code === 'auth/cancelled-popup-request' ||
-      isMobileDevice();
+      (popupError?.code === 'auth/cancelled-popup-request' && isMobileDevice());
 
     if (isPopupBlockError) {
-      console.log('Switching to mobile signInWithRedirect for Google Authentication...');
-      // Store preferred portal in sessionStorage so redirect return retains choice
+      console.log('Popup blocked on mobile, attempting signInWithRedirect...');
       if (typeof window !== 'undefined') {
         window.sessionStorage.setItem('recyepr_preferred_portal', defaultPortalType);
       }
-      await signInWithRedirect(auth, googleProvider);
-      return null;
+      try {
+        await signInWithRedirect(auth, googleProvider);
+        return null;
+      } catch (redirectError) {
+        throw redirectError;
+      }
     }
     throw popupError;
   }
